@@ -178,6 +178,7 @@
     /* ── HERO ── */
     #hero {
       height: 100vh;
+      height: 100svh;
       min-height: 600px;
       position: relative;
       display: flex;
@@ -193,6 +194,12 @@
       background-size: cover;
       background-position: center 55%;
       background-repeat: no-repeat;
+    }
+    @media (max-width: 768px) and (orientation: portrait) {
+      .hero-bg {
+        background-size: auto 124%;
+        background-position: center 100%;
+      }
     }
     .hero-bg::after {
       content: '';
