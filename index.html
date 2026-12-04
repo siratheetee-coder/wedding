@@ -1165,10 +1165,14 @@
       transform: translateY(0);
       box-shadow: 0 3px 10px rgba(138, 106, 79, 0.3);
     }
-    .live-upload-btn.spotlight { animation: uploadSpotlight 1.5s ease-in-out 4; }
-    @keyframes uploadSpotlight {
-      0%, 100% { box-shadow: 0 4px 14px rgba(138, 106, 79, 0.32), 0 0 0 0 rgba(176, 137, 104, 0.5); }
-      50% { box-shadow: 0 4px 14px rgba(138, 106, 79, 0.32), 0 0 0 14px rgba(176, 137, 104, 0); }
+    .live-all-link {
+      display: inline-block;
+      margin-top: 14px;
+      color: var(--accent);
+      font-size: var(--fs-sm);
+      text-decoration: none;
+      border-bottom: 1px solid currentColor;
+      padding-bottom: 1px;
     }
     .live-upload-btn:disabled {
       opacity: 0.7;
@@ -2084,6 +2088,7 @@
     <input type="file" id="livePhotoInput" accept="image/*" style="display:none" />
     <button class="live-upload-btn" id="liveUploadBtn" data-th="เพิ่มรูปของคุณ ♡" data-en="Add Your Photo ♡">เพิ่มรูปของคุณ ♡</button>
     <p class="live-upload-hint" data-th="รองรับ JPG, PNG — ขนาดสูงสุด 10 MB" data-en="Supports JPG, PNG — max 10 MB">รองรับ JPG, PNG — ขนาดสูงสุด 10 MB</p>
+    <a class="live-all-link" href="live.html" data-th="ดูรูปทั้งหมดในงาน →" data-en="See all event photos →">ดูรูปทั้งหมดในงาน →</a>
   </div>
 
   <div id="liveStripEmpty" class="strip-empty" style="display:none">
@@ -2146,23 +2151,6 @@
     const overlay = document.getElementById('cardReveal');
     const btn = document.getElementById('cardRevealOpen');
     if (!overlay) return;
-
-    // QR at the venue links to /#live-photos: skip the card and go straight to uploading
-    if (location.hash === '#live-photos') {
-      overlay.remove();
-      const goToUpload = () => {
-        const section = document.getElementById('live-photos');
-        const uploadBtn = document.getElementById('liveUploadBtn');
-        section.querySelectorAll('.fade-up').forEach(el => el.classList.add('visible'));
-        const navH = document.getElementById('mainNav').offsetHeight;
-        window.scrollTo({ top: section.getBoundingClientRect().top + window.scrollY - navH, behavior: 'instant' });
-        uploadBtn.classList.add('spotlight');
-        setTimeout(() => uploadBtn.classList.remove('spotlight'), 6000);
-      };
-      if (document.readyState === 'complete') goToUpload();
-      else window.addEventListener('load', goToUpload, { once: true });
-      return;
-    }
 
     document.body.classList.add('card-locked');
 
