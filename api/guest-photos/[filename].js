@@ -11,9 +11,14 @@ module.exports = async (req, res) => {
     const filename = req.query?.filename ||
       decodeURIComponent(new URL(req.url, `http://${req.headers.host || 'x'}`).pathname.split('/').pop());
     if (!filename) return res.status(400).json({ error: 'filename required' });
-    const { blobs } = await list({ prefix: 'guest/' });
+    const [{ blobs }, { blobs: thumbs }] = await Promise.all([
+      list({ prefix: 'guest/', limit: 1000 }),
+      list({ prefix: 'thumbs/guest/', limit: 1000 }).catch(() => ({ blobs: [] })),
+    ]);
     const match = blobs.find((b) => b.pathname === `guest/${filename}`);
-    if (match) await del(match.url);
+    const thumb = thumbs.find((b) => b.pathname === `thumbs/guest/${filename}`);
+    const urls = [match, thumb].filter(Boolean).map((b) => b.url);
+    if (urls.length) await del(urls);
     return res.status(200).json({ success: true });
   } catch (err) {
     console.error('delete guest-photo error', err);

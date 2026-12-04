@@ -23,19 +23,28 @@ module.exports = async (req, res) => {
   }
   try {
     let blobItems = [];
+    const thumbByName = {};
     try {
-      const { blobs } = await list({ prefix: 'guest/' });
-      blobItems = blobs.map((b) => ({
+      const [main, thumbs] = await Promise.all([
+        list({ prefix: 'guest/', limit: 1000 }),
+        list({ prefix: 'thumbs/guest/', limit: 1000 }).catch(() => ({ blobs: [] })),
+      ]);
+      thumbs.blobs.forEach((b) => { thumbByName[b.pathname.split('/').pop()] = b.url; });
+      blobItems = main.blobs.map((b) => ({
         url: b.url,
+        thumb: thumbByName[b.pathname.split('/').pop()] || null,
         uploadedAt: new Date(b.uploadedAt).getTime(),
       }));
     } catch (e) {
       console.warn('blob list failed', e?.message);
     }
-    const all = [...blobItems, ...listStaticGuestUploads()]
-      .sort((a, b) => b.uploadedAt - a.uploadedAt)
-      .map((x) => x.url);
-    return res.status(200).json({ photos: all });
+    const sorted = [...blobItems, ...listStaticGuestUploads()]
+      .sort((a, b) => b.uploadedAt - a.uploadedAt);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({
+      photos: sorted.map((x) => x.url),
+      items: sorted.map((x) => ({ url: x.url, thumb: x.thumb || null })),
+    });
   } catch (err) {
     console.error('guest-photos list error', err);
     return res.status(200).json({ photos: [] });

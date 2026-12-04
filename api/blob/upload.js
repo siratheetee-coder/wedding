@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
           } catch {}
         }
         const isGallery = pathname.startsWith('gallery/');
-        const isGuest = pathname.startsWith('guest/');
+        const isGuest = pathname.startsWith('guest/') || pathname.startsWith('thumbs/guest/');
         if (!isGallery && !isGuest) {
           throw new Error('Invalid pathname prefix');
         }
