@@ -342,8 +342,15 @@
         const row = me.pos.y - (stage ? stage.y + stage.h : 0) + 1;
         side = `${row >= 1 ? `แถวที่ ${row} จากเวที · ` : ''}${me.pos.x < F.cols / 2 ? 'ฝั่งซ้าย' : 'ฝั่งขวา'}`;
       } else side = 'ตำแหน่งโต๊ะยังไม่ได้วางในผัง';
+      // A VIP zone shows how many guests sit at the tables inside it, not a fixed number
+      const zoneText = (it) => {
+        if (it.type !== 'vipzone') return it.label || '';
+        const ids = F.tables.filter((x) => x.pos.x >= it.x && x.pos.x < it.x + it.w && x.pos.y >= it.y && x.pos.y < it.y + it.h).map((x) => x.id);
+        const people = plan.guests.filter((x) => ids.includes(x.table)).reduce((n, x) => n + x.count, 0);
+        return `${(it.label || '').replace(/\s*\d+\s*ท่าน\s*$/, '') || 'VIP'} ${people} ท่าน`;
+      };
       roomHtml = `<div class="free-room" style="padding-top:${pct(F.rows, F.cols)}%">
-          ${F.items.map((it) => `<div class="fr-item fr-${esc(it.type)}" style="left:${pct(it.x, F.cols)}%;top:${pct(it.y, F.rows)}%;width:${pct(it.w, F.cols)}%;height:${pct(it.h, F.rows)}%"><span>${esc(it.label || '')}</span></div>`).join('')}
+          ${F.items.map((it) => `<div class="fr-item fr-${esc(it.type)}" style="left:${pct(it.x, F.cols)}%;top:${pct(it.y, F.rows)}%;width:${pct(it.w, F.cols)}%;height:${pct(it.h, F.rows)}%"><span>${esc(zoneText(it))}</span></div>`).join('')}
           ${F.tables.map((x) => `<div class="fr-t" style="left:${pct(x.pos.x, F.cols)}%;top:${pct(x.pos.y, F.rows)}%;width:${pct(1, F.cols)}%;height:${pct(1, F.rows)}%">${t(x)}</div>`).join('')}
         </div>`;
     }

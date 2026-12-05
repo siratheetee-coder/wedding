@@ -1363,8 +1363,8 @@
       { type: 'stage', x: 1, y: 0, w: 7, h: 1, label: 'เวที' },
       { type: 'carpet', x: 4, y: 1, w: 1, h: 14, label: 'พรมแดง' },
       { type: 'carpet', x: 1, y: 13, w: 3, h: 2, label: 'พรมแดง' },
-      { type: 'vipzone', x: 3, y: 1, w: 1, h: 3, label: 'VIP 22 ท่าน' },
-      { type: 'vipzone', x: 5, y: 1, w: 1, h: 3, label: 'VIP 22 ท่าน' },
+      { type: 'vipzone', x: 3, y: 1, w: 1, h: 3, label: 'VIP' },
+      { type: 'vipzone', x: 5, y: 1, w: 1, h: 3, label: 'VIP' },
       { type: 'buffet', x: 2, y: 4, w: 1, h: 1, label: 'บาร์น้ำ' },
       { type: 'door', x: 0, y: 3, w: 1, h: 1, label: 'ประตู' }, { type: 'door', x: 0, y: 7, w: 1, h: 1, label: 'ประตู' }, { type: 'door', x: 0, y: 13, w: 1, h: 1, label: 'ประตู' },
       { type: 'door', x: 8, y: 3, w: 1, h: 1, label: 'ประตู' }, { type: 'door', x: 8, y: 7, w: 1, h: 1, label: 'ประตู' }, { type: 'door', x: 8, y: 13, w: 1, h: 1, label: 'ประตู' },
@@ -1444,10 +1444,18 @@
     persist(); render();
     toast(other ? `สลับที่กับ${labelOf(other.id)}แล้ว` : `วาง${labelOf(id)}แล้ว`);
   }
+  // A VIP zone shows how many guests actually sit at the tables inside it
+  function itemText(it) {
+    const base = it.label || ITEM_TYPES[it.type]?.label || '';
+    if (it.type !== 'vipzone') return base;
+    const people = state.tableList.filter((t) => t.pos && t.pos.x >= it.x && t.pos.x < it.x + it.w && t.pos.y >= it.y && t.pos.y < it.y + it.h)
+      .reduce((n, t) => n + usedAt(t.id), 0);
+    return `${base.replace(/\s*\d+\s*ท่าน\s*$/, '') || 'VIP'} ${people} ท่าน`;
+  }
   function freeRoomMarkup(forPrint, selPeople, searching) {
     const R = roomOf();
     const items = R.items.map((it) => `<div class="room-item ri-${it.type}${(it.type === 'aisle' || it.type === 'carpet') && it.w > it.h ? ' wide' : ''}"${forPrint ? '' : ` data-item="${it.id}"`}
-      style="left:${it.x * CELL}px;top:${it.y * CELL}px;width:${it.w * CELL}px;height:${it.h * CELL}px"><span>${esc(it.label || ITEM_TYPES[it.type]?.label || '')}</span></div>`).join('');
+      style="left:${it.x * CELL}px;top:${it.y * CELL}px;width:${it.w * CELL}px;height:${it.h * CELL}px"><span>${esc(itemText(it))}</span></div>`).join('');
     const tables = state.tableList.filter((t) => inRoom(t.pos, R)).map((t) =>
       `<div class="room-slot" style="left:${t.pos.x * CELL}px;top:${t.pos.y * CELL}px">${planTable(t, selPeople, searching, forPrint)}</div>`).join('');
     return `<div class="plan free"><div class="room${forPrint ? ' print' : ''}${roomEditing && !forPrint ? ' editing' : ''}" data-room style="width:${R.cols * CELL}px;height:${R.rows * CELL}px">${items}${tables}</div></div>`;
