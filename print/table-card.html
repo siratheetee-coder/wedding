@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<title>Table card · Live Photos QR</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&family=Sarabun:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  /* 4 x 6 inch (10 x 15 cm) — fits standard acrylic table stands / photo prints */
+  @page { size: 4in 6in; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 4in; height: 6in; }
+  body {
+    background: #faf8f5;
+    color: #2c2c2c;
+    font-family: 'Sarabun', sans-serif;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .card {
+    position: relative;
+    width: 4in; height: 6in;
+    padding: 0.22in;
+    background:
+      radial-gradient(ellipse at 50% 0%, #f3ece2 0%, rgba(243,236,226,0) 60%),
+      radial-gradient(ellipse at 50% 100%, #f1e9de 0%, rgba(241,233,222,0) 55%),
+      #faf8f5;
+  }
+  .frame {
+    position: relative;
+    height: 100%;
+    border: 1px solid #b08968;
+    outline: 1px solid rgba(176,137,104,.45);
+    outline-offset: -5px;
+    display: flex; flex-direction: column; align-items: center;
+    text-align: center;
+    padding: 0.2in 0.22in 0.16in;
+  }
+  /* small ornaments on the frame */
+  .frame::before, .frame::after {
+    content: '♡';
+    position: absolute; left: 50%; transform: translateX(-50%);
+    font-size: 9px; color: #b08968; background: #faf8f5; padding: 0 6px; line-height: 1;
+  }
+  .frame::before { top: -5px; background: #f4eee6; }
+  .frame::after { bottom: -5px; background: #f3ece3; }
+
+  .logo { height: 0.56in; width: auto; display: block; margin-bottom: 0.06in; }
+  .eyebrow {
+    font-size: 7.5px; letter-spacing: .38em; text-transform: uppercase; color: #8b6e5a;
+    margin-bottom: 0.04in;
+  }
+  h1 {
+    font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400;
+    font-size: 27px; line-height: 1.1; color: #5a4128;
+  }
+  .th {
+    font-size: 11px; font-weight: 400; color: #6b5144; margin-top: 0.05in; line-height: 1.45;
+  }
+
+  .qr-wrap {
+    position: relative;
+    margin: 0.16in 0 0.1in;
+    padding: 0.09in;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px #ebe1d1;
+  }
+  .qr-wrap img { display: block; width: 1.72in; height: 1.72in; image-rendering: pixelated; }
+  /* corner brackets */
+  .qr-wrap i { position: absolute; width: 14px; height: 14px; border: 1.5px solid #8b6e5a; }
+  .qr-wrap i:nth-child(1) { top: -6px; left: -6px; border-right: 0; border-bottom: 0; }
+  .qr-wrap i:nth-child(2) { top: -6px; right: -6px; border-left: 0; border-bottom: 0; }
+  .qr-wrap i:nth-child(3) { bottom: -6px; left: -6px; border-right: 0; border-top: 0; }
+  .qr-wrap i:nth-child(4) { bottom: -6px; right: -6px; border-left: 0; border-top: 0; }
+
+  .scan {
+    font-size: 12px; font-weight: 500; color: #5a4128; letter-spacing: .02em;
+  }
+  .steps {
+    display: flex; justify-content: center; gap: 0.1in;
+    margin-top: 0.1in; width: 100%;
+  }
+  .step { flex: 1; font-size: 8.5px; line-height: 1.35; color: #7a7268; }
+  .step b {
+    display: block; margin: 0 auto 3px;
+    width: 15px; height: 15px; border-radius: 50%;
+    border: 1px solid #b08968; color: #8b6e5a;
+    font-family: 'Playfair Display', serif; font-weight: 400; font-size: 9px; line-height: 13px;
+  }
+
+  .foot { margin-top: auto; }
+  .divider { width: 0.5in; height: 1px; background: #d8c8b4; margin: 0 auto 0.07in; }
+  .names {
+    font-family: 'Playfair Display', serif; font-size: 11.5px; color: #5a4128; letter-spacing: .03em;
+  }
+  .names em { font-style: italic; color: #b08968; padding: 0 2px; }
+  .date { font-size: 7.5px; letter-spacing: .32em; color: #8b6e5a; margin-top: 3px; }
+  .url { font-size: 6.5px; color: #a39a8f; margin-top: 4px; letter-spacing: .02em; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="frame">
+      <img class="logo" src="../assets/logo.png" alt="" />
+      <div class="eyebrow">Live Photos</div>
+      <h1>Share the Love</h1>
+      <p class="th">ร่วมแชร์รูปความประทับใจในงานวันนี้<br/>กับปุ๋มปิ๋มและออโต้ ♡</p>
+
+      <div class="qr-wrap">
+        <i></i><i></i><i></i><i></i>
+        <img src="qr-live-photos.svg" alt="QR" />
+      </div>
+      <div class="scan">สแกนเพื่อเพิ่มรูปของคุณ</div>
+
+      <div class="steps">
+        <div class="step"><b>1</b>สแกน QR<br/>ด้วยกล้องมือถือ</div>
+        <div class="step"><b>2</b>กด<br/>“เพิ่มรูปของคุณ”</div>
+        <div class="step"><b>3</b>รูปขึ้นบนเว็บ<br/>ให้ทุกคนได้ดู</div>
+      </div>
+
+      <div class="foot">
+        <div class="divider"></div>
+        <div class="names">Madchimapon <em>&amp;</em> Sirathee</div>
+        <div class="date">20 · 12 · 2026</div>
+        <div class="url">madlyinlovewithauto.vercel.app/live.html</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
