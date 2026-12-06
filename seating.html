@@ -333,7 +333,14 @@
       /* Floor plan */
       .pp-plan .plan { margin: 0 auto; }
       .pp-plan .stage { background: linear-gradient(180deg, #efe6da, #e6dccd); color: #6b5144; border: none; border-radius: 4px 4px 14px 14px; margin-left: 15%; margin-right: 15%; }
-      .pp-plan .ft-name { color: #555; }
+      .pp-plan .ft-name { color: #333; font-size: 0.68rem; }
+      .pp-plan .ft-circle b { font-size: 1.05rem; }
+      .pp-plan .ft-circle small { font-size: 0.66rem; color: #555; }
+      .pp-plan .room-item { font-size: 0.85rem; }
+      .plan-slice { overflow: hidden; margin: 0 auto; border-bottom: 1px dashed #c9bba9; }
+      .slice-note { text-align: center; font-size: 8pt; color: #7a7268; margin-top: 3px; }
+      #printArea.portrait .pt-grid { grid-template-columns: repeat(3, 1fr); }
+      #printArea.portrait .gl { columns: 2; }
       .pp-plan .plan-side-label { color: #6b5144; }
 
       /* Guests by table */
@@ -586,7 +593,12 @@
   <div class="modal">
     <h2>ดาวน์โหลด / พิมพ์</h2>
     <p class="sub">เลือกสิ่งที่ต้องการ แล้วกดรูปแบบไฟล์ด้านล่าง</p>
-    <label class="check"><input type="checkbox" id="prPlan" checked /> ผังห้อง (ตำแหน่งโต๊ะ)</label>
+    <label class="check"><input type="checkbox" id="prPlan" checked /> ผังห้อง (ตำแหน่งโต๊ะ)
+      <select class="field" id="prPlanFit" style="width:auto;margin-left:6px;padding:3px 6px">
+        <option value="auto">ขนาดอัตโนมัติ (แบ่งหน้าถ้าเล็กเกินไป)</option>
+        <option value="one">ย่อให้พอดี 1 หน้า</option>
+        <option value="split">ขยาย แบ่งหลายหน้า</option>
+      </select></label>
     <label class="check"><input type="checkbox" id="prTables" checked /> รายชื่อแขกแต่ละโต๊ะ</label>
     <label class="check"><input type="checkbox" id="prGuests" checked /> รายชื่อแขกเรียงตามชื่อ → เลขโต๊ะ (ไว้ติดหน้างาน)</label>
     <label class="check"><input type="checkbox" id="prQr" /> ป้าย QR "ค้นหาโต๊ะของคุณ" สำหรับแขก (ติดหน้างาน)</label>
@@ -2759,8 +2771,29 @@
     const people = totalPeople(), seated = state.guests.filter((g) => g.table).reduce((t, g) => t + g.count, 0);
     const head = (th, en, meta) => `<div class="ph"><img src="assets/logo-sm.png" alt="" /><div><div class="ph-names">Madchimapon &amp; Sirathee</div><div class="ph-sub">20 December 2026 · Taksila Hotel</div></div><div class="ph-right"><div class="ph-title">${th}<small>${en}</small></div>${meta ? `<div class="ph-meta">${meta}</div>` : ''}</div></div>`;
     let html = qrHtml;
+    // A tall room (like the hotel's plan) prints on portrait paper; then, if one page
+    // would make it too small to read, it is cut into slices of rows, one per page.
+    const R = roomOf();
+    const portrait = isFree() && R.rows > R.cols * 1.15;
+    const PAGE = portrait ? { w: 718, h: 940 } : { w: 1040, h: 600 };
     if ($('prPlan').checked) {
-      html += `<div class="pp pp-plan">${head('ผังห้องจัดเลี้ยง', 'Floor Plan', `${state.tableList.length} โต๊ะ · ${seated}/${people} คน`)}<div class="print-plan-box">${planMarkup(true)}</div></div>`;
+      const meta = `${state.tableList.length} โต๊ะ · ${seated}/${people} คน`;
+      const fit = $('prPlanFit').value;
+      const fitScale = isFree() ? Math.min(1, PAGE.w / (R.cols * CELL), PAGE.h / (R.rows * CELL)) : 1;
+      if (isFree() && (fit === 'split' || (fit === 'auto' && fitScale < 0.6))) {
+        const sc = Math.min(1, PAGE.w / (R.cols * CELL));
+        const per = Math.max(3, Math.floor(PAGE.h / (CELL * sc)));
+        const pages = Math.ceil(R.rows / per);
+        for (let i = 0, start = 0; start < R.rows; i++, start += per) {
+          const n = Math.min(per, R.rows - start);
+          html += `<div class="pp pp-plan">${head('ผังห้องจัดเลี้ยง', `Floor Plan · หน้า ${i + 1}/${pages}`, meta)}
+            <div class="plan-slice" style="width:${Math.ceil(R.cols * CELL * sc) + 4}px;height:${Math.ceil(n * CELL * sc) + 2}px">
+              <div style="zoom:${sc};margin-top:${-start * CELL}px">${planMarkup(true)}</div></div>
+            <div class="slice-note">${i === 0 ? 'ด้านหน้าเวที' : 'ต่อจากหน้าก่อน'} · แถวที่ ${start + 1}–${start + n} จาก ${R.rows}${start + n < R.rows ? ' · ต่อหน้าถัดไป ↓' : ''}</div></div>`;
+        }
+      } else {
+        html += `<div class="pp pp-plan">${head('ผังห้องจัดเลี้ยง', 'Floor Plan', meta)}<div class="print-plan-box">${planMarkup(true)}</div></div>`;
+      }
     }
     if ($('prTables').checked) {
       html += `<div class="pp">${head('รายชื่อแขกแต่ละโต๊ะ', 'Guests by Table', `${seated} คน`)}<div class="pt-grid">`;
@@ -2791,11 +2824,15 @@
     // The monogram and web fonts must be loaded or they print blank
     await Promise.all([...area.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
     await document.fonts?.ready;
-    // Scale the room to one landscape A4 page (~1050 × 690 px printable)
+    // Paper orientation for this printout, then scale a one-page room to fit it
+    area.classList.toggle('portrait', portrait);
+    let pageCss = document.getElementById('pageCss');
+    if (!pageCss) { pageCss = document.createElement('style'); pageCss.id = 'pageCss'; document.head.appendChild(pageCss); }
+    pageCss.textContent = `@media print { @page { size: A4 ${portrait ? 'portrait' : 'landscape'}; margin: 9mm 10mm; } }`;
     const box = area.querySelector('.print-plan-box .plan');
     if (box) {
-      area.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:1050px';
-      const z = Math.min(1, 1040 / box.scrollWidth, 600 / box.scrollHeight);
+      area.style.cssText = `display:block;position:absolute;left:-10000px;top:0;width:${PAGE.w + 10}px`;
+      const z = Math.min(1, PAGE.w / box.scrollWidth, PAGE.h / box.scrollHeight);
       area.style.cssText = '';
       box.style.zoom = z;
     }
