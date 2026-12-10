@@ -110,7 +110,7 @@
     .dl:hover { border-color: var(--accent); background: var(--cream); }
     .dl:disabled { opacity: 0.6; cursor: wait; }
     .dl b { grid-row: span 2; width: 38px; height: 38px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.1rem; background: var(--accent); }
-    #dlWord b { background: #2b579a; } #dlExcel b { background: #217346; }
+    #dlWord b { background: #2b579a; } #dlExcel b { background: #217346; } #prPdf b { background: #b3261e; font-size: 0.75rem; }
     .dl span { font-size: 0.9rem; font-weight: 600; }
     .dl small { font-size: 0.7rem; color: var(--text-muted); line-height: 1.35; }
     @media (max-width: 520px) { .dl-grid { grid-template-columns: 1fr; } }
@@ -313,12 +313,17 @@
     #printArea { display: none; }
     @media print {
       body { background: white; }
-      #app, .modal-bg, .toast { display: none !important; }
+      #app, .modal-bg, .toast, .pdf-host { display: none !important; }
       @page { size: A4 landscape; margin: 9mm 10mm; }
-      #printArea { display: block; font-size: 10pt; color: #2c2c2c; font-family: 'Sarabun', sans-serif; }
+      #printArea { display: block; }
       #printArea * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .pp { break-after: page; }
       .pp:last-child { break-after: auto; }
+    }
+    /* Printout pages — used by the print area and by the off-screen page the PDF is drawn from */
+    #printArea, .pdf-host { font-size: 10pt; color: #2c2c2c; font-family: 'Sarabun', sans-serif; }
+    .pdf-host { position: absolute; left: -30000px; top: 0; background: #fff; }
+    .pdf-host .pp { padding-bottom: 6px; }
       /* Page header in the wedding site's style: monogram, names, date, title */
       .ph { display: flex; align-items: center; gap: 12px; padding-bottom: 7px; margin-bottom: 10px; border-bottom: 1px solid #e0d5c8; position: relative; }
       .ph::after { content: ''; position: absolute; left: 50%; bottom: -3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #8b6e5a; }
@@ -339,8 +344,9 @@
       .pp-plan .room-item { font-size: 0.85rem; }
       .plan-slice { overflow: hidden; margin: 0 auto; border-bottom: 1px dashed #c9bba9; }
       .slice-note { text-align: center; font-size: 8pt; color: #7a7268; margin-top: 3px; }
-      #printArea.portrait .pt-grid { grid-template-columns: repeat(3, 1fr); }
-      #printArea.portrait .gl { columns: 2; }
+      #printArea.portrait .pt-grid, .pdf-host.portrait .pt-grid { grid-template-columns: repeat(3, 1fr); }
+      #printArea.portrait .gl, .pdf-host.portrait .gl { columns: 2; }
+      .print-plan-box { margin: 0 auto; overflow: hidden; }
       .pp-plan .plan-side-label { color: #6b5144; }
 
       /* Guests by table */
@@ -383,7 +389,12 @@
       .qr-box .qr { background: #fff; padding: 5mm; border: 1px solid #e0d5c8; border-radius: 4mm; }
       .qr-box .qr svg { width: 92mm; height: 92mm; display: block; }
       .qr-box .url { font-size: 9pt; color: #7a7268; margin-top: 3mm; letter-spacing: 0.04em; }
-    }
+      /* On portrait paper the sign stacks: monogram and title above the QR */
+      .portrait .qr-sign { flex-direction: column; height: 270mm; gap: 6mm; padding: 12mm; }
+      .portrait .qr-text { max-width: none; }
+      .portrait .qr-div { margin: 5mm auto; }
+      .portrait .qr-how { margin-top: 4mm; }
+      .portrait .qr-box .qr svg { width: 100mm; height: 100mm; }
   </style>
 </head>
 <body>
@@ -606,10 +617,11 @@
     <div class="dl-grid">
       <button class="dl" id="dlWord"><b>W</b><span>Word (.docx)</span><small>รายชื่อแต่ละโต๊ะ + ค้นหาโต๊ะจากชื่อ แก้ไขต่อได้</small></button>
       <button class="dl" id="dlExcel"><b>X</b><span>Excel (.xlsx)</span><small>5 แผ่นงาน: ตามโต๊ะ · สรุปโต๊ะ · ค้นหาจากชื่อ · สรุปกลุ่ม · ของชำร่วย</small></button>
-      <button class="dl" id="prGo"><b>⎙</b><span>พิมพ์ / PDF</span><small>ทุกอย่างที่ติ๊ก รวมผังห้องและป้าย QR (A4 แนวนอน)</small></button>
+      <button class="dl" id="prPdf"><b>PDF</b><span>PDF (.pdf)</span><small>ดาวน์โหลดไฟล์ทันที · ทุกอย่างที่ติ๊ก รวมผังห้องและป้าย QR</small></button>
+      <button class="dl" id="prGo"><b>⎙</b><span>พิมพ์</span><small>ส่งไปเครื่องพิมพ์ · ทุกอย่างที่ติ๊ก รวมผังห้องและป้าย QR</small></button>
       <button class="dl" id="exportBtn"><b>,</b><span>CSV</span><small>ข้อมูลดิบ เปิดได้ทุกโปรแกรม</small></button>
     </div>
-    <p class="hint" style="margin-top:6px">ผังห้องและป้าย QR มีเฉพาะแบบพิมพ์ / PDF — ในหน้าต่างพิมพ์เลือก "บันทึกเป็น PDF" เพื่อเก็บเป็นไฟล์</p>
+    <p class="hint" style="margin-top:6px">ผังห้องและป้าย QR มีในแบบ PDF และแบบพิมพ์ (ไม่มีใน Word / Excel)</p>
     <div class="modal-actions">
       <button class="btn" data-close>ปิด</button>
     </div>
@@ -2752,7 +2764,8 @@
     }));
   }
   const loadQr = () => loadLib('assets/vendor/qrcode.js', 'qrcode');
-  $('prGo').addEventListener('click', async () => {
+  // Builds the printout pages from the ticked options; returns null if nothing to make
+  async function buildPrintout() {
     let qrHtml = '';
     if ($('prQr').checked) {
       try {
@@ -2766,7 +2779,7 @@
             <div class="qr-how">สแกน QR ด้วยกล้องมือถือ<br>แล้วพิมพ์ชื่อของคุณ</div></div>
           <div class="qr-box"><div class="qr">${qr.createSvgTag({ cellSize: 8, margin: 1, scalable: true })}</div><div class="url">${esc(FIND_URL().replace(/^https?:\/\//, ''))}</div></div>
         </div></div>`;
-      } catch { return toast('โหลดตัวสร้าง QR ไม่ได้ — ลองใหม่อีกครั้ง'); }
+      } catch { toast('โหลดตัวสร้าง QR ไม่ได้ — ลองใหม่อีกครั้ง'); return null; }
     }
     const people = totalPeople(), seated = state.guests.filter((g) => g.table).reduce((t, g) => t + g.count, 0);
     const head = (th, en, meta) => `<div class="ph"><img src="assets/logo-sm.png" alt="" /><div><div class="ph-names">Madchimapon &amp; Sirathee</div><div class="ph-sub">20 December 2026 · Taksila Hotel</div></div><div class="ph-right"><div class="ph-title">${th}<small>${en}</small></div>${meta ? `<div class="ph-meta">${meta}</div>` : ''}</div></div>`;
@@ -2788,7 +2801,7 @@
           const n = Math.min(per, R.rows - start);
           html += `<div class="pp pp-plan">${head('ผังห้องจัดเลี้ยง', `Floor Plan · หน้า ${i + 1}/${pages}`, meta)}
             <div class="plan-slice" style="width:${Math.ceil(R.cols * CELL * sc) + 4}px;height:${Math.ceil(n * CELL * sc) + 2}px">
-              <div style="zoom:${sc};margin-top:${-start * CELL}px">${planMarkup(true)}</div></div>
+              <div style="transform:translateY(${-start * CELL * sc}px) scale(${sc});transform-origin:0 0">${planMarkup(true)}</div></div>
             <div class="slice-note">${i === 0 ? 'ด้านหน้าเวที' : 'ต่อจากหน้าก่อน'} · แถวที่ ${start + 1}–${start + n} จาก ${R.rows}${start + n < R.rows ? ' · ต่อหน้าถัดไป ↓' : ''}</div></div>`;
         }
       } else {
@@ -2817,27 +2830,96 @@
       });
       html += `<div class="pp">${head('ค้นหาโต๊ะจากชื่อ', 'Find Your Table', 'เรียงตามตัวอักษร')}<div class="gl">${rows}</div></div>`;
     }
-    if (!html) return toast('เลือกอย่างน้อย 1 อย่าง');
+    if (!html) { toast('เลือกอย่างน้อย 1 อย่าง'); return null; }
+    return { html, portrait, PAGE };
+  }
+  // Put the pages into `el`, wait for the monogram and web fonts (or they come out
+  // blank), then scale a one-page room to fit. `el` must be laid out (visible or
+  // off-screen) for the measuring.
+  async function layoutPrintout(el, out) {
+    el.innerHTML = out.html;
+    el.classList.toggle('portrait', out.portrait);
+    await Promise.all([...el.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+    await document.fonts?.ready;
+    const box = el.querySelector('.print-plan-box'), plan = box?.querySelector('.plan');
+    if (plan) {
+      const w = plan.scrollWidth, h = plan.scrollHeight;
+      const z = Math.min(1, out.PAGE.w / w, out.PAGE.h / h);
+      plan.style.transform = `scale(${z})`;
+      plan.style.transformOrigin = '0 0';
+      plan.style.margin = '0';
+      box.style.width = Math.ceil(w * z) + 'px';
+      box.style.height = Math.ceil(h * z) + 'px';
+    }
+  }
+  $('prGo').addEventListener('click', async () => {
+    const out = await buildPrintout();
+    if (!out) return;
     closeModal('printModal');
     const area = $('printArea');
-    area.innerHTML = html;
-    // The monogram and web fonts must be loaded or they print blank
-    await Promise.all([...area.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
-    await document.fonts?.ready;
-    // Paper orientation for this printout, then scale a one-page room to fit it
-    area.classList.toggle('portrait', portrait);
+    area.style.cssText = `display:block;position:absolute;left:-30000px;top:0;width:${out.PAGE.w + 10}px`;
+    await layoutPrintout(area, out);
+    area.style.cssText = '';
     let pageCss = document.getElementById('pageCss');
     if (!pageCss) { pageCss = document.createElement('style'); pageCss.id = 'pageCss'; document.head.appendChild(pageCss); }
-    pageCss.textContent = `@media print { @page { size: A4 ${portrait ? 'portrait' : 'landscape'}; margin: 9mm 10mm; } }`;
-    const box = area.querySelector('.print-plan-box .plan');
-    if (box) {
-      area.style.cssText = `display:block;position:absolute;left:-10000px;top:0;width:${PAGE.w + 10}px`;
-      const z = Math.min(1, PAGE.w / box.scrollWidth, PAGE.h / box.scrollHeight);
-      area.style.cssText = '';
-      box.style.zoom = z;
-    }
+    pageCss.textContent = `@media print { @page { size: A4 ${out.portrait ? 'portrait' : 'landscape'}; margin: 9mm 10mm; } }`;
     window.print();
   });
+
+  // PDF straight to a file: each printout page is drawn to a canvas and placed on A4.
+  // A page taller than one sheet (long guest lists) is cut at a blank line, so no card
+  // or name is split across sheets.
+  async function buildPdf() {
+    const out = await buildPrintout();
+    if (!out) return;
+    const [h2c, jspdf] = await Promise.all([
+      loadLib('assets/vendor/html2canvas.min.js', 'html2canvas'),
+      loadLib('assets/vendor/jspdf.umd.min.js', 'jspdf'),
+    ]);
+    toast('กำลังสร้าง PDF…', 15000);
+    const host = document.createElement('div');
+    host.className = 'pdf-host';
+    host.style.width = out.PAGE.w + 'px';
+    document.body.appendChild(host);
+    try {
+      await layoutPrintout(host, out);
+      const orientation = out.portrait ? 'portrait' : 'landscape';
+      const doc = new jspdf.jsPDF({ orientation, unit: 'mm', format: 'a4', compress: true });
+      const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight();
+      const mx = 10, my = 9, cw = pw - mx * 2, ch = ph - my * 2;
+      let first = true;
+      for (const page of host.querySelectorAll('.pp')) {
+        const canvas = await h2c(page, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: out.PAGE.w + 40 });
+        const mmPerPx = cw / canvas.width;
+        const sliceMax = Math.floor(ch / mmPerPx);
+        const ctx = canvas.getContext('2d');
+        // Find a nearly white row a little above the sheet's bottom to cut at
+        const blankRow = (y) => {
+          const row = ctx.getImageData(0, y, canvas.width, 1).data;
+          for (let i = 0; i < row.length; i += 16) if (row[i] < 235 || row[i + 1] < 235 || row[i + 2] < 235) return false;
+          return true;
+        };
+        for (let y = 0; y < canvas.height;) {
+          let h = Math.min(sliceMax, canvas.height - y);
+          if (y + h < canvas.height) {
+            for (let c = y + h; c > y + h * 0.75; c -= 2) if (blankRow(c)) { h = c - y; break; }
+          }
+          const part = document.createElement('canvas');
+          part.width = canvas.width; part.height = h;
+          part.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+          if (!first) doc.addPage('a4', orientation);
+          first = false;
+          doc.addImage(part.toDataURL('image/jpeg', 0.85), 'JPEG', mx, my, cw, h * mmPerPx);
+          y += h;
+        }
+      }
+      doc.save(`seating-plan-${fileDate()}.pdf`);
+      toast('ดาวน์โหลด PDF แล้ว');
+    } finally {
+      host.remove();
+    }
+  }
+  $('prPdf').addEventListener('click', (e) => withBusy(e.currentTarget, buildPdf));
 
   // ---------- Excel / Word downloads ----------
   const EVENT_LINE = '20 December 2026 · Taksila Hotel';
