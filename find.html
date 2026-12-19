@@ -408,7 +408,7 @@
     pin.classList.toggle('done', !!at);
     pin.innerHTML = at
       ? `<div class="pin-body"><span>✓ เช็กอินแล้ว</span><small>· ${hhmm(at)} น.</small></div><span class="pin-tail"></span>`
-      : `<button class="pin-body" data-ci="in"><span class="spark">✧</span>ฉันได้ที่นั่งแล้ว<span class="spark">✧</span></button><span class="pin-tail"></span>`;
+      : `<button class="pin-body" data-ci="in"><span class="spark">✧</span>ลงที่นั่ง<span class="spark">✧</span></button><span class="pin-tail"></span>`;
     $('ci').innerHTML = at
       ? '<button class="linkish" data-ci="undo">ยกเลิกเช็กอิน</button>'
       : `<div class="ci-note">กดปุ่มที่โต๊ะของท่านเมื่อถึงงานและนั่งแล้ว${KIOSK || getMe() === g.id ? '' : ' · ระบบจะจำชื่อท่านไว้ในเครื่องนี้'}</div>`;
