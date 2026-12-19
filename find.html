@@ -141,6 +141,30 @@
     .fr-vipzone { background: #e9f0f8; border: 1px solid #9fb8d6; color: #3e5b80; font-size: 0.4rem; align-items: flex-end; }
     .fr-t { position: absolute; display: flex; align-items: center; justify-content: center; }
     .fr-t .t { width: 80%; font-size: 0.42rem; }
+    /* Floating check-in callout pointing at the guest's table in the room map */
+    .room-map { position: relative; }
+    .pin { position: absolute; left: 0; top: 0; z-index: 5; width: max-content; max-width: calc(100% - 8px); visibility: hidden; }
+    .pin.ready { visibility: visible; animation: pinIn 0.55s var(--ease-out) both; }
+    .pin-body { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 11px 18px; border-radius: 999px; border: 2px solid #fff;
+      background: linear-gradient(180deg, #957660, var(--accent-dark)); color: #fff; font: 500 0.95rem 'Sarabun', sans-serif; letter-spacing: 0.02em; white-space: nowrap;
+      box-shadow: 0 10px 24px rgba(107, 81, 68, 0.35), 0 2px 6px rgba(107, 81, 68, 0.2); cursor: pointer; }
+    .pin-body:active { transform: scale(0.97); }
+    .pin-body:disabled { opacity: 0.75; }
+    .pin-body .spark { font-size: 0.8rem; opacity: 0.85; }
+    .pin.done .pin-body { background: linear-gradient(180deg, #7fa070, #5d8150); box-shadow: 0 10px 24px rgba(79, 115, 67, 0.32); cursor: default; }
+    .pin.done .pin-body small { font-size: 0.75rem; opacity: 0.9; font-weight: 400; }
+    /* Tail: a rotated square in the button colour, sits under the body edge */
+    .pin-tail { position: absolute; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg); border: 2px solid #fff; background: var(--accent-dark); }
+    .pin:not(.below) .pin-tail { bottom: -6px; border-top: none; border-left: none; }
+    .pin.below .pin-tail { top: -6px; border-bottom: none; border-right: none; background: #957660; }
+    .pin.done .pin-tail { background: #5d8150; }
+    .pin.done.below .pin-tail { background: #7fa070; }
+    .pin:not(.done) .pin-body { animation: bob 2.4s ease-in-out 0.6s infinite; }
+    @keyframes pinIn { from { opacity: 0; transform: translateY(8px) scale(0.92); } to { opacity: 1; transform: none; } }
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    .pin.static { position: relative; margin: 12px auto 0; left: auto !important; top: auto !important; }
+    .pin.static .pin-tail { display: none; }
+    .ci-under { text-align: center; margin-top: 10px; }
     .legend { display: flex; justify-content: space-between; font-size: 0.62rem; color: var(--text-muted); margin-top: 8px; padding: 0 4px; }
 
     .mates { margin-top: 18px; text-align: center; }
@@ -305,7 +329,7 @@
       b.classList.add('active');
       show(hits[+b.dataset.i]);
     };
-    if (hits.length === 1) { $('results').firstElementChild.classList.add('active'); show(hits[0]); }
+    if (hits.length === 1) { $('results').firstElementChild.classList.add('active'); show(hits[0], false); }
   }
 
   function show(g, scroll = true) {
@@ -361,25 +385,58 @@
         <div class="who-line">${esc(g.name)}${g.count > 1 ? ` · ${g.count} ท่าน` : ''}</div>
         <div class="where">${side} · หันหน้าเข้าเวที</div>
         ${l.name ? `<div class="tname"><span>${esc(l.name)}</span></div>` : ''}
-        <div class="checkin" id="ci">${checkinBlock(g)}</div>
         <div class="room">
           <div class="room-title">ตำแหน่งในห้องจัดเลี้ยง</div>
-          ${roomHtml}
+          <div class="room-map" id="roomMap">${roomHtml}<div class="pin" id="pin"></div></div>
+          <div class="ci-under" id="ci"></div>
         </div>
         ${mates.length ? `<div class="mates"><h3>นั่งร่วมโต๊ะกับ</h3><div class="chips">${mates.slice(0, 10).map((m) => `<span>${esc(m)}</span>`).join('')}${mates.length > 10 ? `<span>+${mates.length - 10}</span>` : ''}</div></div>` : ''}
       </div>`;
-    if (scroll) $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    renderCheckin(g);
+    // Bring the guest's table in the room map to the middle of the screen
+    if (scroll) {
+      $('q').blur();
+      const on = $('roomMap').querySelector('.t.on');
+      setTimeout(() => (on || $('detail')).scrollIntoView({ behavior: 'smooth', block: on ? 'center' : 'start' }), 60);
+    }
   }
 
-  function checkinBlock(g) {
-    const at = checkins[g.id];
-    if (at) {
-      return `<div class="ci-done"><b>✓ เช็กอินแล้ว</b><small>เวลา ${hhmm(at)} น.</small></div><br>
-        <button class="linkish" data-ci="undo">ยกเลิกเช็กอิน</button>`;
-    }
-    return `<button class="ci-btn" data-ci="in">✓ ฉันได้ที่นั่งแล้ว</button>
-      <div class="ci-note">กดเมื่อถึงงานและนั่งที่โต๊ะแล้ว${KIOSK || getMe() === g.id ? '' : ' · ระบบจะจำชื่อท่านไว้ในเครื่องนี้'}</div>`;
+  // The check-in button floats over the room map with a tail pointing at the table
+  function renderCheckin(g) {
+    const at = checkins[g.id], pin = $('pin');
+    if (!pin) return;
+    pin.classList.toggle('done', !!at);
+    pin.innerHTML = at
+      ? `<div class="pin-body"><span>✓ เช็กอินแล้ว</span><small>· ${hhmm(at)} น.</small></div><span class="pin-tail"></span>`
+      : `<button class="pin-body" data-ci="in"><span class="spark">✧</span>ฉันได้ที่นั่งแล้ว<span class="spark">✧</span></button><span class="pin-tail"></span>`;
+    $('ci').innerHTML = at
+      ? '<button class="linkish" data-ci="undo">ยกเลิกเช็กอิน</button>'
+      : `<div class="ci-note">กดปุ่มที่โต๊ะของท่านเมื่อถึงงานและนั่งแล้ว${KIOSK || getMe() === g.id ? '' : ' · ระบบจะจำชื่อท่านไว้ในเครื่องนี้'}</div>`;
+    placePin();
   }
+  function placePin() {
+    const pin = $('pin'), map = $('roomMap'), on = map && map.querySelector('.t.on');
+    if (!pin) return;
+    // Table not drawn in the map: show the button plainly under it
+    pin.classList.toggle('static', !on);
+    if (!on) { pin.classList.add('ready'); return; }
+    const m = map.getBoundingClientRect(), t = on.getBoundingClientRect();
+    if (!m.width) return;
+    const w = pin.offsetWidth, h = pin.offsetHeight, gap = 9;
+    const cx = t.left + t.width / 2 - m.left;
+    const left = Math.max(4, Math.min(m.width - w - 4, cx - w / 2));
+    // Above the table if there is room (the room title area may be used), else below
+    const aboveTop = t.top - m.top - h - gap;
+    const below = aboveTop < -34;
+    pin.classList.toggle('below', below);
+    pin.style.left = left + 'px';
+    pin.style.top = (below ? t.bottom - m.top + gap : aboveTop) + 'px';
+    const tail = pin.querySelector('.pin-tail');
+    if (tail) tail.style.left = Math.max(18, Math.min(w - 18, cx - left)) + 'px';
+    pin.classList.add('ready');
+  }
+  window.addEventListener('resize', placePin);
+  if (document.fonts) document.fonts.ready.then(placePin);
   $('detail').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-ci]');
     if (!b || !picked) return;
@@ -391,7 +448,7 @@
       if (!res.ok) throw new Error();
       const { at } = await res.json();
       if (at) { checkins[g.id] = at; setMe(g.id); } else delete checkins[g.id];
-      $('ci').innerHTML = checkinBlock(g);
+      renderCheckin(g);
       if (KIOSK && at) resetSoon(8000);
     } catch {
       b.disabled = false;
@@ -409,7 +466,13 @@
 
   let timer;
   $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 150); });
-  $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+  $('q').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.target.blur();
+    // One match already shown while typing: Enter takes the guest to their table
+    clearTimeout(timer); search();
+    if (picked) { const on = $('roomMap')?.querySelector('.t.on'); on?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
   $('clear').addEventListener('click', () => { $('q').value = ''; search(); $('q').focus(); });
   // Pick up last-minute changes if the page stays open (e.g. on a kiosk)
   setInterval(load, 120000);
