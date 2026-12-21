@@ -172,6 +172,23 @@
     }
     .tile img.loaded { opacity: 1; }
     .tile:hover img { transform: scale(1.03); }
+    .tile, .strip-item { position: relative; }
+    .tile video, .strip-item video { width: 100%; height: 100%; display: block; object-fit: cover; pointer-events: none; }
+    .play-badge {
+      position: absolute; left: 50%; top: 50%;
+      width: 42px; height: 42px; margin: -21px 0 0 -21px;
+      border-radius: 50%;
+      background: rgba(20, 12, 6, 0.45);
+      backdrop-filter: blur(2px);
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .play-badge::before {
+      content: ''; margin-left: 4px;
+      border-style: solid; border-width: 8px 0 8px 13px;
+      border-color: transparent transparent transparent #fff;
+    }
+    .strip-item .play-badge { transform: scale(0.8); }
     .tile.new { animation: popIn 0.6s var(--ease-out); }
     @keyframes popIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
     .sentinel { height: 1px; }
@@ -230,13 +247,15 @@
       justify-content: center;
     }
     .viewer.open { display: flex; }
-    .viewer img {
+    .viewer img, .viewer video {
       max-width: 100vw;
       max-height: 100vh;
       max-height: 100svh;
       object-fit: contain;
       user-select: none;
     }
+    .viewer video { max-height: calc(100svh - 120px); background: #000; }
+    .viewer [hidden] { display: none; }
     .viewer button {
       position: absolute;
       background: rgba(255, 255, 255, 0.14);
@@ -296,31 +315,31 @@
 </header>
 
 <div class="upload-panel">
-  <input type="file" id="fileInput" accept="image/*" multiple hidden />
+  <input type="file" id="fileInput" accept="image/*,video/*" multiple hidden />
   <button type="button" class="upload-btn" id="uploadBtn">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M4 8h3l2-3h6l2 3h3v11H4z"/>
       <circle cx="12" cy="13" r="3.5"/>
     </svg>
-    <span id="uploadLabel">เพิ่มรูปของคุณ</span>
+    <span id="uploadLabel">เพิ่มรูป / วิดีโอ</span>
   </button>
-  <div class="upload-hint">เลือกได้หลายรูปพร้อมกัน</div>
+  <div class="upload-hint">เลือกได้หลายไฟล์พร้อมกัน · วิดีโอไม่เกิน 100 MB</div>
   <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
 </div>
 
 <section class="latest" id="latest" hidden>
-  <div class="section-head"><h2>รูปล่าสุด</h2></div>
+  <div class="section-head"><h2>ล่าสุด</h2></div>
   <div class="strip" id="strip"><div class="strip-track" id="stripTrack"></div></div>
 </section>
 
 <main>
-  <div class="section-head" id="allHead" hidden><h2>รูปทั้งหมด</h2><span id="count"></span></div>
+  <div class="section-head" id="allHead" hidden><h2>ทั้งหมด</h2><span id="count"></span></div>
   <div class="masonry" id="masonry"></div>
   <div class="loading-more" id="loadingMore" hidden>กำลังโหลดเพิ่ม…</div>
   <div class="sentinel" id="sentinel"></div>
   <div class="empty" id="empty" hidden>
     <span class="empty-icon">📷</span>
-    ยังไม่มีรูป — มาเป็นคนแรกที่แชร์ช่วงเวลาดีๆ กันนะ
+    ยังไม่มีรูปหรือวิดีโอ — มาเป็นคนแรกที่แชร์ช่วงเวลาดีๆ กันนะ
   </div>
   <a class="back" href="index.html">← กลับหน้าการ์ดเชิญ</a>
 </main>
@@ -329,6 +348,7 @@
 
 <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="ดูรูป">
   <img id="viewerImg" alt="" />
+  <video id="viewerVideo" controls playsinline preload="metadata" hidden></video>
   <button type="button" class="v-close" id="vClose" aria-label="ปิด">✕</button>
   <button type="button" class="v-prev" id="vPrev" aria-label="รูปก่อนหน้า">‹</button>
   <button type="button" class="v-next" id="vNext" aria-label="รูปถัดไป">›</button>
@@ -376,6 +396,29 @@
     return img;
   }
 
+  const isVideo = it => it.type === 'video' || /\.(mp4|mov|m4v|webm)(\?|$)/i.test(it.url);
+
+  // Grid/strip preview: thumbnail image if we have one; otherwise a paused first frame
+  function makePreview(it, cls) {
+    const frag = document.createDocumentFragment();
+    if (it.thumb || !isVideo(it)) {
+      frag.appendChild(makeImg(it.thumb || it.url, cls));
+    } else {
+      const v = document.createElement('video');
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = 'metadata';
+      v.src = it.url + '#t=0.1';
+      frag.appendChild(v);
+    }
+    if (isVideo(it)) {
+      const badge = document.createElement('span');
+      badge.className = 'play-badge';
+      frag.appendChild(badge);
+    }
+    return frag;
+  }
+
   function columnCount() {
     const w = window.innerWidth;
     return w < 640 ? 2 : w < 1000 ? 3 : 4;
@@ -402,14 +445,14 @@
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'tile' + (freshUrls.has(it.url) ? ' new' : '');
-      tile.setAttribute('aria-label', `ดูรูปที่ ${i + 1}`);
+      tile.setAttribute('aria-label', `${isVideo(it) ? 'ดูวิดีโอ' : 'ดูรูป'}ที่ ${i + 1}`);
       if (ratio) tile.style.aspectRatio = `1 / ${ratio}`;
-      tile.appendChild(makeImg(it.thumb || it.url));
+      tile.appendChild(makePreview(it));
       tile.addEventListener('click', () => openViewer(i));
       let k = 0;
       for (let c = 1; c < cols.length; c++) if (colHeights[c] < colHeights[k]) k = c;
       cols[k].appendChild(tile);
-      colHeights[k] += ratio || 1.25;
+      colHeights[k] += ratio || (isVideo(it) ? 1.78 : 1.25);
     }
   }
 
@@ -427,10 +470,10 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'strip-item' + (ratio ? '' : ' no-ratio');
-      b.setAttribute('aria-label', `ดูรูปล่าสุดที่ ${idx + 1}`);
+      b.setAttribute('aria-label', `ดูล่าสุดที่ ${idx + 1}`);
       if (j >= list.length) b.tabIndex = -1;
       if (ratio) b.style.width = `${Math.round(150 / ratio)}px`;
-      b.appendChild(makeImg(it.thumb || it.url, 'loaded'));
+      b.appendChild(makePreview(it, 'loaded'));
       b.addEventListener('click', () => openViewer(idx));
       track.appendChild(b);
     });
@@ -447,7 +490,9 @@
 
     $('empty').hidden = items.length > 0;
     $('allHead').hidden = items.length === 0;
-    $('count').textContent = items.length ? `${items.length} รูป` : '';
+    const nVid = items.filter(isVideo).length;
+    const nImg = items.length - nVid;
+    $('count').textContent = [nImg && `${nImg} รูป`, nVid && `${nVid} วิดีโอ`].filter(Boolean).join(' · ');
 
     shown = Math.min(items.length, Math.max(PAGE, keepShown ? shown + added : PAGE));
     buildColumns();
@@ -464,7 +509,7 @@
     const res = await fetch('/api/guest-photos', { cache: 'no-store' });
     const data = await res.json();
     if (Array.isArray(data.items)) return data.items;
-    return (data.photos || []).map(url => ({ url, thumb: null }));
+    return (data.photos || []).map(url => ({ url, thumb: null, type: 'image' }));
   }
 
   async function refresh({ force } = {}) {
@@ -478,7 +523,7 @@
       if (newCount === 0) { apply(list, { keepShown: true }); return; }
       pending = list;
       const pill = $('newPill');
-      pill.textContent = `มีรูปใหม่ ${newCount} รูป · แตะเพื่อดู ↑`;
+      pill.textContent = `มีรูป/วิดีโอใหม่ ${newCount} รายการ · แตะเพื่อดู ↑`;
       pill.classList.add('show');
     } catch {
       if (!items.length) apply([]);
@@ -513,11 +558,11 @@
   });
 
   // ── Upload ──
-  function canvasJpeg(bitmap, maxSide, quality) {
-    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  function canvasJpeg(bitmap, maxSide, quality, srcW = bitmap.width, srcH = bitmap.height) {
+    const scale = Math.min(1, maxSide / Math.max(srcW, srcH));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
+    canvas.width = Math.round(srcW * scale);
+    canvas.height = Math.round(srcH * scale);
     canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     return new Promise(resolve => canvas.toBlob(blob => resolve(blob && {
       file: new File([blob], 'photo.jpg', { type: 'image/jpeg' }),
@@ -538,6 +583,41 @@
     return { full: { file, w: 0, h: 0 }, thumb: null };
   }
 
+  const MAX_VIDEO = 100 * 1024 * 1024;
+  const VIDEO_EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-m4v': 'm4v' };
+
+  // Grab a frame for the poster thumbnail + the real dimensions
+  function prepareVideo(file) {
+    return new Promise(resolve => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement('video');
+      let done = false;
+      const finish = result => {
+        if (done) return;
+        done = true;
+        URL.revokeObjectURL(url);
+        v.removeAttribute('src');
+        v.load();
+        resolve(result);
+      };
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = 'auto';
+      v.addEventListener('loadedmetadata', () => {
+        v.currentTime = Math.min(0.5, (v.duration || 1) / 2);
+      }, { once: true });
+      v.addEventListener('seeked', async () => {
+        const w = v.videoWidth, h = v.videoHeight;
+        let thumb = null;
+        try { if (w && h) thumb = await canvasJpeg(v, 480, 0.78, w, h); } catch {}
+        finish({ w, h, thumb });
+      }, { once: true });
+      v.addEventListener('error', () => finish({ w: 0, h: 0, thumb: null }), { once: true });
+      setTimeout(() => finish({ w: v.videoWidth || 0, h: v.videoHeight || 0, thumb: null }), 8000);
+      v.src = url;
+    });
+  }
+
   $('uploadBtn').addEventListener('click', () => { if (!uploading) $('fileInput').click(); });
 
   $('fileInput').addEventListener('change', async () => {
@@ -555,18 +635,43 @@
     let lastError = '';
     try {
       const { upload } = await import('https://esm.sh/@vercel/blob@0.27.0/client');
-      const send = (pathname, f) => upload(pathname, f, {
+      const send = (pathname, f, opts = {}) => upload(pathname, f, {
         access: 'public',
         handleUploadUrl: '/api/blob/upload',
         contentType: f.type || 'image/jpeg',
+        ...opts,
       });
+      const setBar = p => { $('progressBar').style.width = `${Math.round(p * 100)}%`; };
       for (let i = 0; i < files.length; i++) {
         $('uploadLabel').textContent = files.length > 1
           ? `กำลังอัปโหลด ${i + 1}/${files.length}…`
           : 'กำลังอัปโหลด…';
         try {
-          const { full, thumb } = await prepare(files[i]);
+          const file = files[i];
           const rand = Math.random().toString(36).slice(2, 10);
+          if ((file.type || '').startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(file.name)) {
+            if (file.size > MAX_VIDEO) {
+              lastError = 'วิดีโอใหญ่เกิน 100 MB — ลองตัดให้สั้นลงแล้วอัปใหม่นะ';
+              $('progressBar').style.width = `${Math.round(((i + 1) / files.length) * 100)}%`;
+              continue;
+            }
+            const type = VIDEO_EXT[file.type] ? file.type : (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4');
+            const meta = await prepareVideo(file);
+            const dims = meta.w ? `-${meta.w}x${meta.h}` : '';
+            const base = `${Date.now()}-${rand}${dims}`;
+            if (meta.thumb) {
+              try { await send(`thumbs/guest/${base}.jpg`, meta.thumb.file); } catch (e) { console.warn('thumb upload failed', e); }
+            }
+            await send(`guest/${base}.${VIDEO_EXT[type]}`, file, {
+              contentType: type,
+              multipart: file.size > 8 * 1024 * 1024,
+              onUploadProgress: ev => setBar((i + (ev.percentage || 0) / 100) / files.length),
+            });
+            ok++;
+            setBar((i + 1) / files.length);
+            continue;
+          }
+          const { full, thumb } = await prepare(file);
           const dims = full.w ? `-${full.w}x${full.h}` : '';
           const ext = full.file.type === 'image/png' ? 'png' : full.file.type === 'image/webp' ? 'webp' : 'jpg';
           const name = `${Date.now()}-${rand}${dims}.${ext}`;
@@ -586,13 +691,13 @@
       lastError = 'โหลดระบบอัปโหลดไม่สำเร็จ กรุณาลองใหม่';
     }
 
-    if (ok === files.length) toast(ok > 1 ? `อัปโหลดสำเร็จ ${ok} รูป ♡` : 'อัปโหลดสำเร็จ ♡');
-    else if (ok > 0) toast(`อัปโหลดได้ ${ok} จาก ${files.length} รูป`);
+    if (ok === files.length) toast(ok > 1 ? `อัปโหลดสำเร็จ ${ok} ไฟล์ ♡` : 'อัปโหลดสำเร็จ ♡');
+    else if (ok > 0) toast(`อัปโหลดได้ ${ok} จาก ${files.length} ไฟล์${lastError ? ' · ' + lastError : ''}`);
     else toast(lastError || 'อัปโหลดไม่สำเร็จ กรุณาลองใหม่');
 
     uploading = false;
     $('uploadBtn').disabled = false;
-    $('uploadLabel').textContent = 'เพิ่มรูปของคุณ';
+    $('uploadLabel').textContent = 'เพิ่มรูป / วิดีโอ';
     setTimeout(() => { $('progress').classList.remove('show'); $('progressBar').style.width = '0%'; }, 800);
     if (ok > 0) {
       await refresh({ force: true });
@@ -603,14 +708,33 @@
   // ── Viewer ──
   const viewer = $('viewer');
   const viewerImg = $('viewerImg');
+  const viewerVideo = $('viewerVideo');
   let vIndex = 0;
+  function stopVideo() {
+    viewerVideo.pause();
+    viewerVideo.removeAttribute('src');
+    viewerVideo.load();
+  }
   function showAt(i) {
     vIndex = (i + items.length) % items.length;
-    viewerImg.src = items[vIndex].url;
+    const it = items[vIndex];
+    stopVideo();
+    if (isVideo(it)) {
+      viewerImg.hidden = true;
+      viewerImg.removeAttribute('src');
+      viewerVideo.hidden = false;
+      if (it.thumb) viewerVideo.poster = it.thumb; else viewerVideo.removeAttribute('poster');
+      viewerVideo.src = it.url;
+      viewerVideo.play().catch(() => {});
+    } else {
+      viewerVideo.hidden = true;
+      viewerImg.hidden = false;
+      viewerImg.src = it.url;
+    }
     $('vCounter').textContent = `${vIndex + 1} / ${items.length}`;
     [vIndex + 1, vIndex - 1].forEach(n => {
-      const it = items[(n + items.length) % items.length];
-      if (it) new Image().src = it.url;
+      const nb = items[(n + items.length) % items.length];
+      if (nb && !isVideo(nb)) new Image().src = nb.url;
     });
   }
   function openViewer(i) {
@@ -620,6 +744,7 @@
     $('strip').classList.add('paused');
   }
   function closeViewer() {
+    stopVideo();
     viewer.classList.remove('open');
     document.body.style.overflow = '';
     $('strip').classList.remove('paused');
@@ -635,7 +760,9 @@
     if (e.key === 'ArrowRight') showAt(vIndex + 1);
   });
   let touchX = null;
-  viewer.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+  viewer.addEventListener('touchstart', e => {
+    touchX = e.target === viewerVideo ? null : e.touches[0].clientX;
+  }, { passive: true });
   viewer.addEventListener('touchend', e => {
     if (touchX === null) return;
     const dx = e.changedTouches[0].clientX - touchX;

@@ -1,5 +1,6 @@
 const { list, del } = require('@vercel/blob');
 const { isAdmin } = require('../../lib/auth');
+const { baseName } = require('../../lib/media');
 
 module.exports = async (req, res) => {
   if (req.method !== 'DELETE') {
@@ -16,7 +17,7 @@ module.exports = async (req, res) => {
       list({ prefix: 'thumbs/guest/', limit: 1000 }).catch(() => ({ blobs: [] })),
     ]);
     const match = blobs.find((b) => b.pathname === `guest/${filename}`);
-    const thumb = thumbs.find((b) => b.pathname === `thumbs/guest/${filename}`);
+    const thumb = thumbs.find((b) => baseName(b.pathname) === baseName(filename));
     const urls = [match, thumb].filter(Boolean).map((b) => b.url);
     if (urls.length) await del(urls);
     return res.status(200).json({ success: true });

@@ -1,12 +1,13 @@
 const { list } = require('@vercel/blob');
 const fs = require('fs');
 const path = require('path');
+const { isVideo, baseName } = require('../lib/media');
 
 function listStaticGuestUploads() {
   const dir = path.join(process.cwd(), 'uploads', 'guest');
   try {
     return fs.readdirSync(dir)
-      .filter((f) => /\.(jpg|jpeg|png|webp|gif)$/i.test(f))
+      .filter((f) => /\.(jpg|jpeg|png|webp|gif|mp4|mov|m4v|webm)$/i.test(f))
       .map((f) => ({
         url: `/uploads/guest/${f}`,
         uploadedAt: fs.statSync(path.join(dir, f)).mtimeMs,
@@ -29,10 +30,10 @@ module.exports = async (req, res) => {
         list({ prefix: 'guest/', limit: 1000 }),
         list({ prefix: 'thumbs/guest/', limit: 1000 }).catch(() => ({ blobs: [] })),
       ]);
-      thumbs.blobs.forEach((b) => { thumbByName[b.pathname.split('/').pop()] = b.url; });
+      thumbs.blobs.forEach((b) => { thumbByName[baseName(b.pathname)] = b.url; });
       blobItems = main.blobs.map((b) => ({
         url: b.url,
-        thumb: thumbByName[b.pathname.split('/').pop()] || null,
+        thumb: thumbByName[baseName(b.pathname)] || null,
         uploadedAt: new Date(b.uploadedAt).getTime(),
       }));
     } catch (e) {
@@ -42,8 +43,13 @@ module.exports = async (req, res) => {
       .sort((a, b) => b.uploadedAt - a.uploadedAt);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
-      photos: sorted.map((x) => x.url),
-      items: sorted.map((x) => ({ url: x.url, thumb: x.thumb || null })),
+      // `photos` stays image-only for older consumers (main page slideshow)
+      photos: sorted.filter((x) => !isVideo(x.url)).map((x) => x.url),
+      items: sorted.map((x) => ({
+        url: x.url,
+        thumb: x.thumb || null,
+        type: isVideo(x.url) ? 'video' : 'image',
+      })),
     });
   } catch (err) {
     console.error('guest-photos list error', err);

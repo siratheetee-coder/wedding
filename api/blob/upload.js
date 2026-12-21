@@ -1,5 +1,6 @@
 const { handleUpload } = require('@vercel/blob/client');
 const { readJsonBody, ADMIN_SECRET } = require('../../lib/auth');
+const { isVideo } = require('../../lib/media');
 
 const ALLOWED_TYPES = [
   'image/jpeg',
@@ -8,6 +9,8 @@ const ALLOWED_TYPES = [
   'image/gif',
 ];
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
+const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v'];
+const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100 MB
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
@@ -35,9 +38,11 @@ module.exports = async (req, res) => {
         if (isGallery && secret !== ADMIN_SECRET) {
           throw new Error('Unauthorized');
         }
+        // Videos only for guests, only straight under guest/
+        const video = pathname.startsWith('guest/') && isVideo(pathname);
         return {
-          allowedContentTypes: ALLOWED_TYPES,
-          maximumSizeInBytes: MAX_SIZE,
+          allowedContentTypes: video ? VIDEO_TYPES : ALLOWED_TYPES,
+          maximumSizeInBytes: video ? MAX_VIDEO_SIZE : MAX_SIZE,
           addRandomSuffix: false,
           tokenPayload: JSON.stringify({ kind: isGallery ? 'gallery' : 'guest' }),
         };
