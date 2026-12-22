@@ -1,7 +1,7 @@
-const { list } = require('@vercel/blob');
 const fs = require('fs');
 const path = require('path');
 const { redis, KEYS } = require('../lib/redis');
+const { listFiles } = require('../lib/blob-index');
 
 function listStaticUploads() {
   const dir = path.join(process.cwd(), 'uploads');
@@ -25,10 +25,10 @@ module.exports = async (req, res) => {
   try {
     let blobItems = [];
     try {
-      const { blobs } = await list({ prefix: 'gallery/' });
-      blobItems = blobs.map((b) => ({
+      const files = await listFiles();
+      blobItems = files.filter((b) => b.pathname.startsWith('gallery/')).map((b) => ({
         url: b.url,
-        uploadedAt: new Date(b.uploadedAt).getTime(),
+        uploadedAt: b.uploadedAt,
       }));
     } catch (e) {
       console.warn('blob list failed', e?.message);

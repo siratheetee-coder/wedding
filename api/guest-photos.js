@@ -1,7 +1,7 @@
-const { list } = require('@vercel/blob');
 const fs = require('fs');
 const path = require('path');
 const { isVideo, baseName } = require('../lib/media');
+const { listFiles } = require('../lib/blob-index');
 
 function listStaticGuestUploads() {
   const dir = path.join(process.cwd(), 'uploads', 'guest');
@@ -26,15 +26,12 @@ module.exports = async (req, res) => {
     let blobItems = [];
     const thumbByName = {};
     try {
-      const [main, thumbs] = await Promise.all([
-        list({ prefix: 'guest/', limit: 1000 }),
-        list({ prefix: 'thumbs/guest/', limit: 1000 }).catch(() => ({ blobs: [] })),
-      ]);
-      thumbs.blobs.forEach((b) => { thumbByName[baseName(b.pathname)] = b.url; });
-      blobItems = main.blobs.map((b) => ({
+      const files = await listFiles();
+      files.filter((b) => b.pathname.startsWith('thumbs/guest/')).forEach((b) => { thumbByName[baseName(b.pathname)] = b.url; });
+      blobItems = files.filter((b) => b.pathname.startsWith('guest/')).map((b) => ({
         url: b.url,
         thumb: thumbByName[baseName(b.pathname)] || null,
-        uploadedAt: new Date(b.uploadedAt).getTime(),
+        uploadedAt: b.uploadedAt,
       }));
     } catch (e) {
       console.warn('blob list failed', e?.message);

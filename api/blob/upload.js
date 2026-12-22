@@ -1,6 +1,7 @@
 const { handleUpload } = require('@vercel/blob/client');
 const { readJsonBody, ADMIN_SECRET } = require('../../lib/auth');
 const { isVideo } = require('../../lib/media');
+const { addFile } = require('../../lib/blob-index');
 
 const ALLOWED_TYPES = [
   'image/jpeg',
@@ -47,8 +48,8 @@ module.exports = async (req, res) => {
           tokenPayload: JSON.stringify({ kind: isGallery ? 'gallery' : 'guest' }),
         };
       },
-      onUploadCompleted: async () => {
-        // No-op: photos discovered by listing the bucket.
+      onUploadCompleted: async ({ blob }) => {
+        await addFile(blob);
       },
     });
     return res.status(200).json(jsonResponse);

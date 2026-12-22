@@ -1,6 +1,7 @@
-const { list, del } = require('@vercel/blob');
+const { del } = require('@vercel/blob');
 const { redis, KEYS } = require('../../lib/redis');
 const { isAdmin } = require('../../lib/auth');
+const { listFiles, removeFiles } = require('../../lib/blob-index');
 
 module.exports = async (req, res) => {
   if (req.method !== 'DELETE') {
@@ -12,9 +13,11 @@ module.exports = async (req, res) => {
     const filename = req.query?.filename ||
       decodeURIComponent(new URL(req.url, `http://${req.headers.host || 'x'}`).pathname.split('/').pop());
     if (!filename) return res.status(400).json({ error: 'filename required' });
-    const { blobs } = await list({ prefix: 'gallery/' });
-    const match = blobs.find((b) => b.pathname === `gallery/${filename}`);
-    if (match) await del(match.url);
+    const match = (await listFiles()).find((b) => b.pathname === `gallery/${filename}`);
+    if (match) {
+      await del(match.url);
+      await removeFiles([match.pathname]);
+    }
     const likes = (await redis.get(KEYS.likes)) || {};
     if (likes[filename] !== undefined) {
       delete likes[filename];

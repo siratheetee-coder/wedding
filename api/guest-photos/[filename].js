@@ -1,6 +1,7 @@
-const { list, del } = require('@vercel/blob');
+const { del } = require('@vercel/blob');
 const { isAdmin } = require('../../lib/auth');
 const { baseName } = require('../../lib/media');
+const { listFiles, removeFiles } = require('../../lib/blob-index');
 
 module.exports = async (req, res) => {
   if (req.method !== 'DELETE') {
@@ -12,14 +13,15 @@ module.exports = async (req, res) => {
     const filename = req.query?.filename ||
       decodeURIComponent(new URL(req.url, `http://${req.headers.host || 'x'}`).pathname.split('/').pop());
     if (!filename) return res.status(400).json({ error: 'filename required' });
-    const [{ blobs }, { blobs: thumbs }] = await Promise.all([
-      list({ prefix: 'guest/', limit: 1000 }),
-      list({ prefix: 'thumbs/guest/', limit: 1000 }).catch(() => ({ blobs: [] })),
-    ]);
-    const match = blobs.find((b) => b.pathname === `guest/${filename}`);
-    const thumb = thumbs.find((b) => baseName(b.pathname) === baseName(filename));
-    const urls = [match, thumb].filter(Boolean).map((b) => b.url);
-    if (urls.length) await del(urls);
+    const files = await listFiles();
+    const match = files.find((b) => b.pathname === `guest/${filename}`);
+    const thumb = files.find((b) => b.pathname.startsWith('thumbs/guest/')
+      && baseName(b.pathname) === baseName(filename));
+    const targets = [match, thumb].filter(Boolean);
+    if (targets.length) {
+      await del(targets.map((b) => b.url));
+      await removeFiles(targets.map((b) => b.pathname));
+    }
     return res.status(200).json({ success: true });
   } catch (err) {
     console.error('delete guest-photo error', err);
